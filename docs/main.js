@@ -281,7 +281,7 @@ function handleRightClick(e) {
   const imgX = (state.mousePos.x - imgPos.x) / state.zoom;
   const imgY = (state.mousePos.y - imgPos.y) / state.zoom;
 
-  // Snap to 16px tile grid
+  // Snap to tile grid
   const { tileX, tileY } = getSnappedTileCoords(imgX, imgY, tileSize, state.spacing);
 
   // Create a canvas to store the background tile
@@ -369,7 +369,7 @@ async function sliceRegion() {
   const imgX = (state.mousePos.x - imgPos.x) / state.zoom;
   const imgY = (state.mousePos.y - imgPos.y) / state.zoom;
 
-  // Snap to 16px tile grid (not region size)
+  // Snap to tile grid (not region size)
   const { tileX: startX, tileY: startY } = getSnappedTileCoords(imgX, imgY, tileSize, state.spacing);
 
   let bwMap = null;
@@ -503,7 +503,7 @@ function renderOverlay() {
   // Draw hover preview (only when mouse is over image and not dragging)
   if (!state.isMouseOverImage || state.isDragging) return;
 
-  // Calculate which tile the mouse is over (snap to 16px grid, not region size)
+  // Calculate which tile the mouse is over (snap to tile grid, not region size)
   const imgX = (state.mousePos.x - imgPos.x) / state.zoom;
   const imgY = (state.mousePos.y - imgPos.y) / state.zoom;
 
@@ -605,14 +605,14 @@ function updateBorderedPreview() {
 }
 
 function handleBorderedClick() {
-  const tileSize = 16;
+  const { tileSize } = getTileMetrics();
   const imgPos = getImagePosition();
 
   // Calculate which tile the mouse is over in original image coordinates
   const imgX = (state.mousePos.x - imgPos.x) / state.zoom;
   const imgY = (state.mousePos.y - imgPos.y) / state.zoom;
 
-  // Snap to 16px tile grid
+  // Snap to tile grid
   const { tileX, tileY } = getSnappedTileCoords(imgX, imgY, tileSize, state.spacing);
 
   // Create a canvas to store this tile
@@ -708,6 +708,17 @@ function getSnappedTileCoords(imgX, imgY, tileSize, spacing) {
   const tileX = Math.floor((imgX - offsetX) / stepSize) * stepSize + offsetX;
   const tileY = Math.floor((imgY - offsetY) / stepSize) * stepSize + offsetY;
   return { tileX, tileY };
+}
+
+function getTileMetrics() {
+  const tileScale = (Number.isInteger(state.sliceDim.width) && Number.isInteger(state.sliceDim.height)) ? 1 : 0.5;
+  const tileSize = 16 * tileScale;
+  const tilesX = Math.max(1, Math.round(state.sliceDim.width / tileScale));
+  const tilesY = Math.max(1, Math.round(state.sliceDim.height / tileScale));
+  const stepSize = tileSize + state.spacing;
+  const regionWidth = state.sliceDim.width * 16 + (tilesX - 1) * state.spacing;
+  const regionHeight = state.sliceDim.height * 16 + (tilesY - 1) * state.spacing;
+  return { tileScale, tileSize, tilesX, tilesY, stepSize, regionWidth, regionHeight };
 }
 
 function getBlackAndWhiteMapFromCanvas(canvas) {
