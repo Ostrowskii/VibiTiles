@@ -682,7 +682,8 @@ function getBlackAndWhiteMap() {
   if (colors.length !== 4) {
     const preview = colors.slice(0, 8).map(c => `rgb(${c.r},${c.g},${c.b})`);
     const suffix = colors.length > 8 ? ', etc' : '';
-    alert(`Preto e branco disponivel para imagens com 4 cores. A sua imagem tem ${colors.length} cores e elas sao: ${preview.join(', ')}${suffix}`);
+    const message = `Preto e branco disponivel para imagens com 4 cores. A sua imagem tem ${colors.length} cores e elas sao: ${preview.join(', ')}${suffix}`;
+    alert(message);
     return null;
   }
 
