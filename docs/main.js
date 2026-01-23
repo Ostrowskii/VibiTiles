@@ -41,6 +41,7 @@ const state = {
   mousePos: { x: 0, y: 0 },
   isMouseOverImage: false,
   offset: { x: 0, y: 0 },
+  spacing: 0,
   backgroundTile: null, // Canvas containing the background tile pixels
   backgroundTileCoords: null, // { x, y } in image coordinates
   // Bordered mode state
@@ -60,6 +61,7 @@ const container = document.getElementById('canvas-container');
 const fileInput = document.getElementById('file-input');
 const loadBtn = document.getElementById('load-btn');
 const sliceDimInput = document.getElementById('slice-dim');
+const tileSpacingInput = document.getElementById('tile-spacing');
 const offsetXInput = document.getElementById('offset-x');
 const offsetYInput = document.getElementById('offset-y');
 const bwToggle = document.getElementById('bw-toggle');
@@ -111,6 +113,10 @@ function setupEventListeners() {
   // Slice dimension input
   sliceDimInput.addEventListener('input', parseSliceDim);
   sliceDimInput.addEventListener('change', parseSliceDim);
+
+  // Tile spacing input
+  tileSpacingInput.addEventListener('input', parseTileSpacing);
+  tileSpacingInput.addEventListener('change', parseTileSpacing);
 
   // Offset inputs
   offsetXInput.addEventListener('input', parseOffset);
@@ -191,6 +197,15 @@ function parseSliceDim() {
   renderOverlay();
 }
 
+function parseTileSpacing() {
+  const value = parseInt(tileSpacingInput.value.trim(), 10);
+  const valid = Number.isFinite(value) && value >= 0;
+  state.spacing = valid ? value : 0;
+  tileSpacingInput.style.borderColor = valid ? '' : '#e94560';
+  updateStatus();
+  renderOverlay();
+}
+
 function parseOffset() {
   const xVal = parseInt(offsetXInput.value.trim(), 10);
   const yVal = parseInt(offsetYInput.value.trim(), 10);
@@ -259,7 +274,7 @@ function handleRightClick(e) {
   const imgY = (state.mousePos.y - imgPos.y) / state.zoom;
 
   // Snap to 16px tile grid
-  const { tileX, tileY } = getSnappedTileCoords(imgX, imgY, tileSize);
+  const { tileX, tileY } = getSnappedTileCoords(imgX, imgY, tileSize, state.spacing);
 
   // Create a canvas to store the background tile
   const bgCanvas = document.createElement('canvas');
@@ -341,8 +356,9 @@ async function sliceRegion() {
   const tileName = name.trim().replace(/[^a-zA-Z0-9_-]/g, '_');
   const tileSize = 16;
   const { width: tilesX, height: tilesY } = state.sliceDim;
-  const regionWidth = tilesX * tileSize;
-  const regionHeight = tilesY * tileSize;
+  const stepSize = tileSize + state.spacing;
+  const regionWidth = tilesX * tileSize + (tilesX - 1) * state.spacing;
+  const regionHeight = tilesY * tileSize + (tilesY - 1) * state.spacing;
 
   // Calculate which tile the mouse is over in original image coordinates
   const imgPos = getImagePosition();
@@ -350,7 +366,7 @@ async function sliceRegion() {
   const imgY = (state.mousePos.y - imgPos.y) / state.zoom;
 
   // Snap to 16px tile grid (not region size)
-  const { tileX: startX, tileY: startY } = getSnappedTileCoords(imgX, imgY, tileSize);
+  const { tileX: startX, tileY: startY } = getSnappedTileCoords(imgX, imgY, tileSize, state.spacing);
 
   let bwMap = null;
   if (bwToggle.checked) {
@@ -363,7 +379,7 @@ async function sliceRegion() {
     if (state.backgroundTile) {
       for (let ty = 0; ty < tilesY; ty++) {
         for (let tx = 0; tx < tilesX; tx++) {
-          regionCtx.drawImage(state.backgroundTile, tx * tileSize, ty * tileSize);
+          regionCtx.drawImage(state.backgroundTile, tx * stepSize, ty * stepSize);
         }
       }
     }
@@ -389,8 +405,8 @@ async function sliceRegion() {
 
   for (let ty = 0; ty < tilesY; ty++) {
     for (let tx = 0; tx < tilesX; tx++) {
-      const srcX = startX + tx * tileSize;
-      const srcY = startY + ty * tileSize;
+      const srcX = startX + tx * stepSize;
+      const srcY = startY + ty * stepSize;
 
       // Clear the temp canvas
       tempCtx.clearRect(0, 0, tileSize, tileSize);
@@ -484,14 +500,15 @@ function renderOverlay() {
   if (!state.isMouseOverImage || state.isDragging) return;
 
   const { width: tilesX, height: tilesY } = state.sliceDim;
-  const regionWidth = tilesX * tileSize;
-  const regionHeight = tilesY * tileSize;
+  const stepSize = tileSize + state.spacing;
+  const regionWidth = tilesX * tileSize + (tilesX - 1) * state.spacing;
+  const regionHeight = tilesY * tileSize + (tilesY - 1) * state.spacing;
 
   // Calculate which tile the mouse is over (snap to 16px grid, not region size)
   const imgX = (state.mousePos.x - imgPos.x) / state.zoom;
   const imgY = (state.mousePos.y - imgPos.y) / state.zoom;
 
-  const { tileX: gridX, tileY: gridY } = getSnappedTileCoords(imgX, imgY, tileSize);
+  const { tileX: gridX, tileY: gridY } = getSnappedTileCoords(imgX, imgY, tileSize, state.spacing);
 
   // Convert back to screen coordinates
   const screenX = imgPos.x + gridX * state.zoom;
@@ -499,32 +516,21 @@ function renderOverlay() {
   const screenWidth = regionWidth * state.zoom;
   const screenHeight = regionHeight * state.zoom;
 
-  // Draw red rectangle with 70% opacity
+  // Draw tile previews with visible gaps
   overlayCtx.fillStyle = 'rgba(233, 69, 96, 0.7)';
-  overlayCtx.fillRect(screenX, screenY, screenWidth, screenHeight);
-
-  // Draw 16x16 grid with darker lines
   overlayCtx.strokeStyle = 'rgba(139, 30, 50, 0.9)';
   overlayCtx.lineWidth = 1;
 
   const cellSize = tileSize * state.zoom;
+  const stepScreen = stepSize * state.zoom;
 
-  // Vertical lines
-  for (let i = 0; i <= tilesX; i++) {
-    const x = screenX + i * cellSize;
-    overlayCtx.beginPath();
-    overlayCtx.moveTo(x, screenY);
-    overlayCtx.lineTo(x, screenY + screenHeight);
-    overlayCtx.stroke();
-  }
-
-  // Horizontal lines
-  for (let i = 0; i <= tilesY; i++) {
-    const y = screenY + i * cellSize;
-    overlayCtx.beginPath();
-    overlayCtx.moveTo(screenX, y);
-    overlayCtx.lineTo(screenX + screenWidth, y);
-    overlayCtx.stroke();
+  for (let ty = 0; ty < tilesY; ty++) {
+    for (let tx = 0; tx < tilesX; tx++) {
+      const x = screenX + tx * stepScreen;
+      const y = screenY + ty * stepScreen;
+      overlayCtx.fillRect(x, y, cellSize, cellSize);
+      overlayCtx.strokeRect(x, y, cellSize, cellSize);
+    }
   }
 
   // Draw outer border
@@ -545,13 +551,15 @@ function updateStatus(message) {
   }
 
   const { width, height } = state.sliceDim;
-  const regionW = width * 16;
-  const regionH = height * 16;
+  const tileSize = 16;
+  const regionW = width * tileSize + (width - 1) * state.spacing;
+  const regionH = height * tileSize + (height - 1) * state.spacing;
   const bgInfo = state.backgroundTileCoords
     ? ` | BG: (${state.backgroundTileCoords.x}, ${state.backgroundTileCoords.y})`
     : '';
   const bwInfo = bwToggle.checked ? ' | BW: on' : '';
-  statusBar.textContent = `Image: ${state.image.width}x${state.image.height}px | Zoom: ${state.zoom}x | Selection: ${regionW}x${regionH}px (${width}x${height} tiles) | Offset: (${state.offset.x}, ${state.offset.y})${bwInfo}${bgInfo}`;
+  const spacingInfo = state.spacing ? ` | Spacing: ${state.spacing}px` : '';
+  statusBar.textContent = `Image: ${state.image.width}x${state.image.height}px | Zoom: ${state.zoom}x | Selection: ${regionW}x${regionH}px (${width}x${height} tiles) | Offset: (${state.offset.x}, ${state.offset.y})${spacingInfo}${bwInfo}${bgInfo}`;
 }
 
 // Bordered Mode Functions
@@ -608,7 +616,7 @@ function handleBorderedClick() {
   const imgY = (state.mousePos.y - imgPos.y) / state.zoom;
 
   // Snap to 16px tile grid
-  const { tileX, tileY } = getSnappedTileCoords(imgX, imgY, tileSize);
+  const { tileX, tileY } = getSnappedTileCoords(imgX, imgY, tileSize, state.spacing);
 
   // Create a canvas to store this tile
   const tileCanvas = document.createElement('canvas');
@@ -696,11 +704,12 @@ async function finishBorderedMode() {
   borderedUI.style.display = 'none';
 }
 
-function getSnappedTileCoords(imgX, imgY, tileSize) {
+function getSnappedTileCoords(imgX, imgY, tileSize, spacing) {
+  const stepSize = tileSize + spacing;
   const offsetX = state.offset.x;
   const offsetY = state.offset.y;
-  const tileX = Math.floor((imgX - offsetX) / tileSize) * tileSize + offsetX;
-  const tileY = Math.floor((imgY - offsetY) / tileSize) * tileSize + offsetY;
+  const tileX = Math.floor((imgX - offsetX) / stepSize) * stepSize + offsetX;
+  const tileY = Math.floor((imgY - offsetY) / stepSize) * stepSize + offsetY;
   return { tileX, tileY };
 }
 
@@ -784,4 +793,5 @@ function applyBlackAndWhiteToCanvas(canvas, colorMap) {
 // Start
 init();
 parseSliceDim();
+parseTileSpacing();
 parseOffset();
