@@ -263,7 +263,7 @@
     <div class="control-group">
       <label>Slice Dimensions (tiles)</label>
       <input type="text" id="slice-dim" value="1x1" placeholder="e.g. 5x3">
-      <small style="color:#666;">Width x Height in 16px tiles (use .5 for 8px)</small>
+      <small style="color:#666;">Width x Height in tiles</small>
     </div>
 
     <div class="control-group">
@@ -299,13 +299,19 @@
       </div>
     </div>
 
+    <div class="control-group">
+      <label>Tile Size (px)</label>
+      <input type="text" id="tile-size" value="16x16" placeholder="e.g. 8x8">
+      <small style="color:#666;">Tile width x height in pixels</small>
+    </div>
+
     <div class="info-box">
       <h3>Instructions</h3>
       <p><strong>Load:</strong> Click button or drag image</p>
       <p><strong>Pan:</strong> Click and drag</p>
       <p><strong>Slice:</strong> Press SPACE over region</p>
       <p><strong>Offset:</strong> Use arrow keys</p>
-      <p><strong>Grid:</strong> Each cell is 16x16px</p>
+      <p><strong>Grid:</strong> Uses tile size</p>
     </div>
   </aside>
 
