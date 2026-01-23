@@ -1,0 +1,2 @@
+#!/usr/bin/env node
+require('./scripts/to_black_and_white.js');
