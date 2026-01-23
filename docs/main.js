@@ -40,6 +40,7 @@ const state = {
   dragStart: { x: 0, y: 0 },
   mousePos: { x: 0, y: 0 },
   isMouseOverImage: false,
+  offset: { x: 0, y: 0 },
   backgroundTile: null, // Canvas containing the background tile pixels
   backgroundTileCoords: null, // { x, y } in image coordinates
   // Bordered mode state
@@ -57,6 +58,8 @@ const container = document.getElementById('canvas-container');
 const fileInput = document.getElementById('file-input');
 const loadBtn = document.getElementById('load-btn');
 const sliceDimInput = document.getElementById('slice-dim');
+const offsetXInput = document.getElementById('offset-x');
+const offsetYInput = document.getElementById('offset-y');
 const zoomButtons = document.querySelectorAll('.zoom-btn');
 const dropZone = document.getElementById('drop-zone');
 const statusBar = document.getElementById('status-bar');
@@ -105,6 +108,12 @@ function setupEventListeners() {
   // Slice dimension input
   sliceDimInput.addEventListener('input', parseSliceDim);
   sliceDimInput.addEventListener('change', parseSliceDim);
+
+  // Offset inputs
+  offsetXInput.addEventListener('input', parseOffset);
+  offsetXInput.addEventListener('change', parseOffset);
+  offsetYInput.addEventListener('input', parseOffset);
+  offsetYInput.addEventListener('change', parseOffset);
 
   // Zoom buttons
   zoomButtons.forEach(btn => {
@@ -177,6 +186,22 @@ function parseSliceDim() {
   renderOverlay();
 }
 
+function parseOffset() {
+  const xVal = parseInt(offsetXInput.value.trim(), 10);
+  const yVal = parseInt(offsetYInput.value.trim(), 10);
+  const xValid = Number.isFinite(xVal);
+  const yValid = Number.isFinite(yVal);
+
+  state.offset.x = xValid ? xVal : 0;
+  state.offset.y = yValid ? yVal : 0;
+
+  offsetXInput.style.borderColor = xValid ? '' : '#e94560';
+  offsetYInput.style.borderColor = yValid ? '' : '#e94560';
+
+  updateStatus();
+  renderOverlay();
+}
+
 function handleMouseDown(e) {
   if (!state.image) return;
 
@@ -229,8 +254,7 @@ function handleRightClick(e) {
   const imgY = (state.mousePos.y - imgPos.y) / state.zoom;
 
   // Snap to 16px tile grid
-  const tileX = Math.floor(imgX / tileSize) * tileSize;
-  const tileY = Math.floor(imgY / tileSize) * tileSize;
+  const { tileX, tileY } = getSnappedTileCoords(imgX, imgY, tileSize);
 
   // Create a canvas to store the background tile
   const bgCanvas = document.createElement('canvas');
@@ -280,6 +304,23 @@ function getImagePosition() {
 }
 
 function handleKeyDown(e) {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+    return;
+  }
+
+  if (e.code.startsWith('Arrow')) {
+    e.preventDefault();
+    if (e.code === 'ArrowLeft') state.offset.x -= 1;
+    if (e.code === 'ArrowRight') state.offset.x += 1;
+    if (e.code === 'ArrowUp') state.offset.y -= 1;
+    if (e.code === 'ArrowDown') state.offset.y += 1;
+
+    offsetXInput.value = String(state.offset.x);
+    offsetYInput.value = String(state.offset.y);
+    parseOffset();
+    return;
+  }
+
   if (e.code === 'Space' && state.isMouseOverImage && !state.isDragging) {
     e.preventDefault();
     sliceRegion();
@@ -304,8 +345,7 @@ async function sliceRegion() {
   const imgY = (state.mousePos.y - imgPos.y) / state.zoom;
 
   // Snap to 16px tile grid (not region size)
-  const startX = Math.floor(imgX / tileSize) * tileSize;
-  const startY = Math.floor(imgY / tileSize) * tileSize;
+  const { tileX: startX, tileY: startY } = getSnappedTileCoords(imgX, imgY, tileSize);
 
   // Create zip
   const zip = new JSZip();
@@ -416,8 +456,7 @@ function renderOverlay() {
   const imgX = (state.mousePos.x - imgPos.x) / state.zoom;
   const imgY = (state.mousePos.y - imgPos.y) / state.zoom;
 
-  const gridX = Math.floor(imgX / tileSize) * tileSize;
-  const gridY = Math.floor(imgY / tileSize) * tileSize;
+  const { tileX: gridX, tileY: gridY } = getSnappedTileCoords(imgX, imgY, tileSize);
 
   // Convert back to screen coordinates
   const screenX = imgPos.x + gridX * state.zoom;
@@ -476,7 +515,7 @@ function updateStatus(message) {
   const bgInfo = state.backgroundTileCoords
     ? ` | BG: (${state.backgroundTileCoords.x}, ${state.backgroundTileCoords.y})`
     : '';
-  statusBar.textContent = `Image: ${state.image.width}x${state.image.height}px | Zoom: ${state.zoom}x | Selection: ${regionW}x${regionH}px (${width}x${height} tiles)${bgInfo}`;
+  statusBar.textContent = `Image: ${state.image.width}x${state.image.height}px | Zoom: ${state.zoom}x | Selection: ${regionW}x${regionH}px (${width}x${height} tiles) | Offset: (${state.offset.x}, ${state.offset.y})${bgInfo}`;
 }
 
 // Bordered Mode Functions
@@ -533,8 +572,7 @@ function handleBorderedClick() {
   const imgY = (state.mousePos.y - imgPos.y) / state.zoom;
 
   // Snap to 16px tile grid
-  const tileX = Math.floor(imgX / tileSize) * tileSize;
-  const tileY = Math.floor(imgY / tileSize) * tileSize;
+  const { tileX, tileY } = getSnappedTileCoords(imgX, imgY, tileSize);
 
   // Create a canvas to store this tile
   const tileCanvas = document.createElement('canvas');
@@ -607,6 +645,15 @@ async function finishBorderedMode() {
   borderedUI.style.display = 'none';
 }
 
+function getSnappedTileCoords(imgX, imgY, tileSize) {
+  const offsetX = state.offset.x;
+  const offsetY = state.offset.y;
+  const tileX = Math.floor((imgX - offsetX) / tileSize) * tileSize + offsetX;
+  const tileY = Math.floor((imgY - offsetY) / tileSize) * tileSize + offsetY;
+  return { tileX, tileY };
+}
+
 // Start
 init();
 parseSliceDim();
+parseOffset();

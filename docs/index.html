@@ -250,6 +250,15 @@
     </div>
 
     <div class="control-group">
+      <label>Off set</label>
+      <div style="display: flex; gap: 8px;">
+        <input type="text" id="offset-x" value="0" placeholder="X">
+        <input type="text" id="offset-y" value="0" placeholder="Y">
+      </div>
+      <small style="color:#666;">Pixels from top-left (X, Y)</small>
+    </div>
+
+    <div class="control-group">
       <label>Zoom Level</label>
       <div class="zoom-buttons">
         <button class="zoom-btn" data-zoom="1">1x</button>
@@ -265,6 +274,7 @@
       <p><strong>Load:</strong> Click button or drag image</p>
       <p><strong>Pan:</strong> Click and drag</p>
       <p><strong>Slice:</strong> Press SPACE over region</p>
+      <p><strong>Offset:</strong> Use arrow keys</p>
       <p><strong>Grid:</strong> Each cell is 16x16px</p>
     </div>
   </aside>
