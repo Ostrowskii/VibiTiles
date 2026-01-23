@@ -49,6 +49,8 @@ const state = {
   borderedTiles: [] // Array of canvas elements for each collected tile
 };
 
+const COLOR_GROUP_STEP = 8;
+
 // DOM Elements
 const mainCanvas = document.getElementById('main-canvas');
 const overlayCanvas = document.getElementById('overlay-canvas');
@@ -737,9 +739,9 @@ function getCanvasColors(canvas) {
   for (let i = 0; i < data.length; i += 4) {
     const a = data[i + 3];
     if (a === 0) continue;
-    const r = data[i];
-    const g = data[i + 1];
-    const b = data[i + 2];
+    const r = quantizeColor(data[i]);
+    const g = quantizeColor(data[i + 1]);
+    const b = quantizeColor(data[i + 2]);
     const key = `${r},${g},${b}`;
     if (!colors.has(key)) {
       colors.set(key, { r, g, b });
@@ -747,6 +749,10 @@ function getCanvasColors(canvas) {
   }
 
   return Array.from(colors.values());
+}
+
+function quantizeColor(value) {
+  return Math.max(0, Math.min(255, Math.round(value / COLOR_GROUP_STEP) * COLOR_GROUP_STEP));
 }
 
 function getLuminance(color) {
@@ -761,7 +767,10 @@ function applyBlackAndWhiteToCanvas(canvas, colorMap) {
   for (let i = 0; i < data.length; i += 4) {
     const a = data[i + 3];
     if (a === 0) continue;
-    const key = `${data[i]},${data[i + 1]},${data[i + 2]}`;
+    const r = quantizeColor(data[i]);
+    const g = quantizeColor(data[i + 1]);
+    const b = quantizeColor(data[i + 2]);
+    const key = `${r},${g},${b}`;
     const target = colorMap.get(key);
     if (!target) continue;
     data[i] = target.r;
