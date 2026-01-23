@@ -336,12 +336,6 @@ async function sliceRegion() {
   const name = prompt('Enter a name for the sliced tiles (e.g., grass):');
   if (!name || !name.trim()) return;
 
-  let bwMap = null;
-  if (bwToggle.checked) {
-    bwMap = getBlackAndWhiteMap();
-    if (!bwMap) return;
-  }
-
   const tileName = name.trim().replace(/[^a-zA-Z0-9_-]/g, '_');
   const tileSize = 16;
   const { width: tilesX, height: tilesY } = state.sliceDim;
@@ -355,6 +349,32 @@ async function sliceRegion() {
 
   // Snap to 16px tile grid (not region size)
   const { tileX: startX, tileY: startY } = getSnappedTileCoords(imgX, imgY, tileSize);
+
+  let bwMap = null;
+  if (bwToggle.checked) {
+    const regionCanvas = document.createElement('canvas');
+    regionCanvas.width = regionWidth;
+    regionCanvas.height = regionHeight;
+    const regionCtx = regionCanvas.getContext('2d');
+    regionCtx.imageSmoothingEnabled = false;
+
+    if (state.backgroundTile) {
+      for (let ty = 0; ty < tilesY; ty++) {
+        for (let tx = 0; tx < tilesX; tx++) {
+          regionCtx.drawImage(state.backgroundTile, tx * tileSize, ty * tileSize);
+        }
+      }
+    }
+
+    regionCtx.drawImage(
+      state.image,
+      startX, startY, regionWidth, regionHeight,
+      0, 0, regionWidth, regionHeight
+    );
+
+    bwMap = getBlackAndWhiteMapFromCanvas(regionCanvas);
+    if (!bwMap) return;
+  }
 
   // Create zip
   const zip = new JSZip();
@@ -626,24 +646,29 @@ async function finishBorderedMode() {
     return;
   }
 
-  let bwMap = null;
-  if (bwToggle.checked) {
-    bwMap = getBlackAndWhiteMap();
-    if (!bwMap) return;
-  }
-
   const tileName = name.trim().replace(/[^a-zA-Z0-9_-]/g, '_');
 
   // Create zip
   const zip = new JSZip();
 
   // Add each tile to the zip
+  let bwMaps = null;
+  if (bwToggle.checked) {
+    bwMaps = [];
+    for (let i = 0; i < borderedTileTypes.length; i++) {
+      const tileCanvas = state.borderedTiles[i];
+      const map = getBlackAndWhiteMapFromCanvas(tileCanvas);
+      if (!map) return;
+      bwMaps.push(map);
+    }
+  }
+
   for (let i = 0; i < borderedTileTypes.length; i++) {
     const tileType = borderedTileTypes[i];
     const tileCanvas = state.borderedTiles[i];
 
-    if (bwMap) {
-      applyBlackAndWhiteToCanvas(tileCanvas, bwMap);
+    if (bwMaps) {
+      applyBlackAndWhiteToCanvas(tileCanvas, bwMaps[i]);
     }
 
     const dataUrl = tileCanvas.toDataURL('image/png');
@@ -677,8 +702,8 @@ function getSnappedTileCoords(imgX, imgY, tileSize) {
   return { tileX, tileY };
 }
 
-function getBlackAndWhiteMap() {
-  const colors = getImageColors(state.image);
+function getBlackAndWhiteMapFromCanvas(canvas) {
+  const colors = getCanvasColors(canvas);
   if (colors.length !== 4) {
     const preview = colors.slice(0, 8).map(c => `rgb(${c.r},${c.g},${c.b})`);
     const suffix = colors.length > 8 ? ', etc' : '';
@@ -702,14 +727,9 @@ function getBlackAndWhiteMap() {
   return map;
 }
 
-function getImageColors(image) {
-  const tempCanvas = document.createElement('canvas');
-  tempCanvas.width = image.width;
-  tempCanvas.height = image.height;
-  const tempCtx = tempCanvas.getContext('2d');
-  tempCtx.drawImage(image, 0, 0);
-
-  const imageData = tempCtx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
+function getCanvasColors(canvas) {
+  const ctx = canvas.getContext('2d');
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const data = imageData.data;
   const colors = new Map();
 
