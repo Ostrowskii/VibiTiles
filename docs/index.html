@@ -61,6 +61,17 @@
       font-size: 1rem;
     }
 
+    .offset-row {
+      display: flex;
+      gap: 4px;
+      width: 100%;
+    }
+
+    .offset-input {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+
     .control-group input[type="text"]:focus {
       outline: none;
       border-color: #e94560;
@@ -251,9 +262,9 @@
 
     <div class="control-group">
       <label>Off set</label>
-      <div style="display: flex; gap: 8px;">
-        <input type="text" id="offset-x" value="0" placeholder="X">
-        <input type="text" id="offset-y" value="0" placeholder="Y">
+      <div class="offset-row">
+        <input type="text" id="offset-x" value="0" placeholder="X" class="offset-input">
+        <input type="text" id="offset-y" value="0" placeholder="Y" class="offset-input">
       </div>
       <small style="color:#666;">Pixels from top-left (X, Y)</small>
     </div>
