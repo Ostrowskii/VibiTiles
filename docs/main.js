@@ -729,6 +729,7 @@ function getBlackAndWhiteMapFromCanvas(canvas) {
 
 function getCanvasColors(canvas) {
   const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
   const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const data = imageData.data;
   const colors = new Map();
