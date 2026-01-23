@@ -185,11 +185,19 @@ function loadImage(file) {
 
 function parseSliceDim() {
   const value = sliceDimInput.value.trim().toLowerCase();
-  const match = value.match(/^(\d+)\s*x\s*(\d+)$/);
+  const match = value.match(/^(\d+(?:\.5)?)\s*x\s*(\d+(?:\.5)?)$/);
   if (match) {
-    state.sliceDim.width = Math.max(1, parseInt(match[1]));
-    state.sliceDim.height = Math.max(1, parseInt(match[2]));
-    sliceDimInput.style.borderColor = '';
+    const width = parseFloat(match[1]);
+    const height = parseFloat(match[2]);
+    const widthValid = width >= 0.5 && Number.isInteger(width * 2);
+    const heightValid = height >= 0.5 && Number.isInteger(height * 2);
+    if (widthValid && heightValid) {
+      state.sliceDim.width = width;
+      state.sliceDim.height = height;
+      sliceDimInput.style.borderColor = '';
+    } else {
+      sliceDimInput.style.borderColor = '#e94560';
+    }
   } else {
     sliceDimInput.style.borderColor = '#e94560';
   }
@@ -266,7 +274,7 @@ function handleRightClick(e) {
   e.preventDefault();
   if (!state.image || !state.isMouseOverImage) return;
 
-  const tileSize = 16;
+  const { tileSize } = getTileMetrics();
   const imgPos = getImagePosition();
 
   // Calculate which tile the mouse is over in original image coordinates
@@ -354,11 +362,7 @@ async function sliceRegion() {
   if (!name || !name.trim()) return;
 
   const tileName = name.trim().replace(/[^a-zA-Z0-9_-]/g, '_');
-  const tileSize = 16;
-  const { width: tilesX, height: tilesY } = state.sliceDim;
-  const stepSize = tileSize + state.spacing;
-  const regionWidth = tilesX * tileSize + (tilesX - 1) * state.spacing;
-  const regionHeight = tilesY * tileSize + (tilesY - 1) * state.spacing;
+  const { tileSize, tilesX, tilesY, stepSize, regionWidth, regionHeight } = getTileMetrics();
 
   // Calculate which tile the mouse is over in original image coordinates
   const imgPos = getImagePosition();
@@ -478,7 +482,7 @@ function renderOverlay() {
   if (!state.image) return;
 
   const imgPos = getImagePosition();
-  const tileSize = 16;
+  const { tileSize, tilesX, tilesY, stepSize, regionWidth, regionHeight } = getTileMetrics();
 
   // Draw orange highlight on selected background tile (always visible)
   if (state.backgroundTileCoords) {
@@ -498,11 +502,6 @@ function renderOverlay() {
 
   // Draw hover preview (only when mouse is over image and not dragging)
   if (!state.isMouseOverImage || state.isDragging) return;
-
-  const { width: tilesX, height: tilesY } = state.sliceDim;
-  const stepSize = tileSize + state.spacing;
-  const regionWidth = tilesX * tileSize + (tilesX - 1) * state.spacing;
-  const regionHeight = tilesY * tileSize + (tilesY - 1) * state.spacing;
 
   // Calculate which tile the mouse is over (snap to 16px grid, not region size)
   const imgX = (state.mousePos.x - imgPos.x) / state.zoom;
@@ -550,16 +549,14 @@ function updateStatus(message) {
     return;
   }
 
-  const { width, height } = state.sliceDim;
-  const tileSize = 16;
-  const regionW = width * tileSize + (width - 1) * state.spacing;
-  const regionH = height * tileSize + (height - 1) * state.spacing;
+  const { tileSize, tilesX, tilesY, regionWidth, regionHeight } = getTileMetrics();
   const bgInfo = state.backgroundTileCoords
     ? ` | BG: (${state.backgroundTileCoords.x}, ${state.backgroundTileCoords.y})`
     : '';
   const bwInfo = bwToggle.checked ? ' | BW: on' : '';
   const spacingInfo = state.spacing ? ` | Spacing: ${state.spacing}px` : '';
-  statusBar.textContent = `Image: ${state.image.width}x${state.image.height}px | Zoom: ${state.zoom}x | Selection: ${regionW}x${regionH}px (${width}x${height} tiles) | Offset: (${state.offset.x}, ${state.offset.y})${spacingInfo}${bwInfo}${bgInfo}`;
+  const sizeInfo = tileSize !== 16 ? ` | Tile: ${tileSize}px` : '';
+  statusBar.textContent = `Image: ${state.image.width}x${state.image.height}px | Zoom: ${state.zoom}x | Selection: ${Math.round(regionWidth)}x${Math.round(regionHeight)}px (${tilesX}x${tilesY} tiles) | Offset: (${state.offset.x}, ${state.offset.y})${sizeInfo}${spacingInfo}${bwInfo}${bgInfo}`;
 }
 
 // Bordered Mode Functions
